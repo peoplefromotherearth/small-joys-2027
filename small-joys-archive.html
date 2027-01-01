@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 소확행 아카이브 (Small Joys Archive)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            warm: {
+              50: '#FDFBF7',
+              100: '#F7F1E5',
+              200: '#EFE3CE',
+              300: '#E2CCA8',
+              400: '#CFA978',
+              500: '#B98750',
+              600: '#9C6B3B',
+              700: '#7E522E',
+              800: '#644127',
+              900: '#4E3320',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: #FDFBF7;
+      color: #4E3320;
+    }
+    .tab-active {
+      background-color: #B98750;
+      color: #ffffff;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#FDFBF7]/90 backdrop-blur border-b border-warm-200">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xl font-bold tracking-tight text-warm-900">소확행 아카이브</span>
+        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-warm-200 text-warm-800">2027</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-share" class="text-xs sm:text-sm px-3 py-1.5 rounded-full border border-warm-300 bg-white hover:bg-warm-100 text-warm-800 font-medium transition">
+          링크 공유
+        </button>
+      </div>
+    </div>
+    <!-- Nav Tabs -->
+    <nav class="max-w-4xl mx-auto px-4 pb-2.5 flex gap-2">
+      <button data-tab="submit" class="nav-tab tab-active flex-1 py-2 rounded-xl text-sm font-semibold transition">적기</button>
+      <button data-tab="list" class="nav-tab flex-1 py-2 rounded-xl text-sm font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 transition">리스트 <span id="nav-count" class="ml-1 text-xs opacity-80">0</span></button>
+      <button data-tab="worldcup" class="nav-tab flex-1 py-2 rounded-xl text-sm font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 transition">월드컵</button>
+    </nav>
+  </header>
+
+  <!-- Connection / Notice Banner -->
+  <div id="status-banner" class="hidden max-w-4xl mx-auto w-full px-4 mt-3">
+    <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2">
+      <span id="status-banner-text">오프라인/로컬 모드로 동작 중입니다.</span>
+      <button id="btn-retry-sync" class="underline font-semibold whitespace-nowrap">다시 시도</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+
+    <!-- Submit View -->
+    <section id="view-submit" class="fade-in">
+      <div class="bg-white rounded-2xl border border-warm-200 shadow-sm p-5 sm:p-6">
+        <h1 class="text-lg sm:text-xl font-bold text-warm-900">작은 일로 크게 행복한 순간</h1>
+        <p class="text-sm text-warm-600 mt-1">1개에서 최대 10개까지 자유롭게 적어 2027 아카이브에 등록해 보세요.</p>
+
+        <form id="submit-form" class="mt-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-warm-700 mb-1.5">작성자 닉네임 (선택)</label>
+            <input id="input-author" type="text" maxlength="20" placeholder="익명의 행복한 사람"
+              class="w-full rounded-xl border border-warm-200 bg-warm-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400" />
+          </div>
+
+          <div class="space-y-2.5" id="joys-inputs-container"></div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button type="button" id="btn-add-field"
+              class="text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl border border-dashed border-warm-400 text-warm-700 hover:bg-warm-100 transition">
+              + 칸 추가 (<span id="field-count">1</span>/10)
+            </button>
+            <button type="submit" id="btn-submit"
+              class="text-sm font-semibold px-6 py-2.5 rounded-xl bg-warm-600 hover:bg-warm-700 text-white shadow-sm transition">
+              아카이브에 등록하기
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- List View -->
+    <section id="view-list" class="hidden fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <input id="search-input" type="text" placeholder="소확행이나 작성자 검색..."
+          class="w-full sm:w-64 rounded-xl border border-warm-200 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400" />
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <button data-sort="newest" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-600 text-white whitespace-nowrap">최신순</button>
+          <button data-sort="likes" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 whitespace-nowrap">공감순</button>
+          <button data-sort="winrate" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 whitespace-nowrap">승률순</button>
+          <button data-sort="wins" class="sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 whitespace-nowrap">우승순</button>
+        </div>
+      </div>
+
+      <div id="joys-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+      <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-warm-200">
+        <p class="text-warm-800 font-semibold">아직 등록된 소확행이 없어요.</p>
+        <p class="text-sm text-warm-600 mt-1">첫 번째 따뜻한 순간을 기록해 주세요.</p>
+        <button id="btn-go-submit" class="mt-4 px-4 py-2 rounded-xl bg-warm-600 text-white text-sm font-semibold hover:bg-warm-700 transition">
+          소확행 적으러 가기
+        </button>
+      </div>
+    </section>
+
+    <!-- World Cup View -->
+    <section id="view-worldcup" class="hidden fade-in">
+      <!-- Setup -->
+      <div id="wc-setup" class="bg-white rounded-2xl border border-warm-200 p-6 text-center shadow-sm">
+        <h2 class="text-xl font-bold text-warm-900">소확행 이상형 월드컵</h2>
+        <p class="text-sm text-warm-600 mt-1">가장 크게 행복한 순간을 골라주세요. (현재 등록: <strong id="wc-total-count">0</strong>개)</p>
+
+        <div class="grid grid-cols-3 gap-3 max-w-md mx-auto mt-6">
+          <button data-round="16" class="wc-round-btn py-3 rounded-xl border border-warm-300 font-bold text-warm-800 hover:bg-warm-100 transition disabled:opacity-40 disabled:cursor-not-allowed">16강</button>
+          <button data-round="32" class="wc-round-btn py-3 rounded-xl border border-warm-300 font-bold text-warm-800 hover:bg-warm-100 transition disabled:opacity-40 disabled:cursor-not-allowed">32강</button>
+          <button data-round="64" class="wc-round-btn py-3 rounded-xl border border-warm-300 font-bold text-warm-800 hover:bg-warm-100 transition disabled:opacity-40 disabled:cursor-not-allowed">64강</button>
+        </div>
+
+        <p id="wc-helper-msg" class="text-xs text-warm-600 mt-4"></p>
+
+        <div id="wc-quick-start-wrap" class="hidden mt-4">
+          <button id="btn-wc-quick" class="px-5 py-2.5 rounded-xl bg-warm-600 hover:bg-warm-700 text-white text-sm font-semibold transition">
+            가능한 라운드로 바로 시작하기
+          </button>
+        </div>
+      </div>
+
+      <!-- Playing -->
+      <div id="wc-playing" class="hidden">
+        <div class="text-center mb-4">
+          <span id="wc-round-badge" class="inline-block px-3.5 py-1 rounded-full bg-warm-200 text-warm-900 font-bold text-sm">16강</span>
+          <span id="wc-progress" class="ml-2 text-sm text-warm-600 font-medium">1 / 8</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+          <button id="wc-choice-left" class="wc-card bg-white border-2 border-warm-200 hover:border-warm-500 rounded-2xl p-8 min-h-[200px] flex flex-col items-center justify-center text-center shadow-sm transition active:scale-[0.98]">
+            <p class="text-lg sm:text-xl font-bold text-warm-900 leading-relaxed" id="wc-left-text"></p>
+            <span class="mt-3 text-xs text-warm-500" id="wc-left-author"></span>
+          </button>
+          <button id="wc-choice-right" class="wc-card bg-white border-2 border-warm-200 hover:border-warm-500 rounded-2xl p-8 min-h-[200px] flex flex-col items-center justify-center text-center shadow-sm transition active:scale-[0.98]">
+            <p class="text-lg sm:text-xl font-bold text-warm-900 leading-relaxed" id="wc-right-text"></p>
+            <span class="mt-3 text-xs text-warm-500" id="wc-right-author"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Winner -->
+      <div id="wc-winner" class="hidden bg-white rounded-2xl border border-warm-200 p-8 text-center shadow-sm">
+        <div class="text-4xl mb-2">🏆</div>
+        <p class="text-xs font-semibold text-warm-600 uppercase tracking-wider">오늘의 1위 소확행</p>
+        <h3 id="wc-winner-text" class="text-xl sm:text-2xl font-bold text-warm-900 mt-3 leading-relaxed"></h3>
+        <p id="wc-winner-author" class="text-sm text-warm-600 mt-2"></p>
+        <div class="flex items-center justify-center gap-3 mt-6">
+          <button id="btn-wc-restart" class="px-5 py-2.5 rounded-xl bg-warm-600 hover:bg-warm-700 text-white text-sm font-semibold transition">다시 하기</button>
+          <button id="btn-wc-to-list" class="px-5 py-2.5 rounded-xl border border-warm-300 bg-warm-50 hover:bg-warm-100 text-warm-800 text-sm font-semibold transition">랭킹 보러가기</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-warm-200 bg-warm-50 py-5 px-4 text-center text-xs text-warm-600">
+    <p>2027 소확행 아카이브 · 오늘도 작지만 확실한 행복이 가득한 하루 보내세요.</p>
+    <button id="btn-admin-open" class="mt-2 inline-flex items-center gap-1 underline hover:text-warm-900 transition">
+      🔒 관리자
+    </button>
+  </footer>
+
+  <!-- Admin Floating Badge -->
+  <div id="admin-badge" class="hidden fixed bottom-4 right-4 z-40 flex items-center gap-2 bg-warm-900 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg">
+    <span>관리자 모드 활성</span>
+    <button id="btn-admin-logout" class="underline text-warm-200 hover:text-white">잠그기</button>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl">
+      <h3 class="text-base font-bold text-warm-900">관리자 인증</h3>
+      <p class="text-xs text-warm-600 mt-1">비밀코드를 입력하면 모든 항목을 수정/삭제할 수 있습니다.</p>
+      <input id="admin-code-input" type="password" placeholder="비밀코드 입력"
+        class="mt-3 w-full rounded-xl border border-warm-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400" />
+      <p id="admin-error" class="hidden text-xs text-red-600 mt-1.5">비밀코드가 일치하지 않습니다.</p>
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="btn-admin-cancel" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200">취소</button>
+        <button id="btn-admin-confirm" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-warm-600 text-white hover:bg-warm-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h3 class="text-base font-bold text-warm-900">소확행 수정</h3>
+      <textarea id="edit-text-input" rows="3" maxlength="200"
+        class="mt-3 w-full rounded-xl border border-warm-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400"></textarea>
+      <input id="edit-author-input" type="text" maxlength="20" placeholder="작성자"
+        class="mt-2 w-full rounded-xl border border-warm-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400" />
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="btn-edit-cancel" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200">취소</button>
+        <button id="btn-edit-save" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-warm-600 text-white hover:bg-warm-700">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-warm-900 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-full shadow-lg"></div>
+
+  <script type="module">
+    /**
+     * 외부 호스팅(Netlify, GitHub Pages, Vercel 등)에서 실시간 공유 DB를 쓰려면
+     * 아래 FIREBASE_CONFIG에 본인의 Firebase 프로젝트 설정을 붙여 넣으세요.
+     * 비워 두어도 브라우저 localStorage로 0.1초 만에 즉시 동작합니다.
+     */
+    const FIREBASE_CONFIG = null;
+    /* 예시:
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:xxxxxxxx"
+    };
+    */
+
+    const ADMIN_CODE = 'tifaerith';
+    const STORAGE_KEY = 'small_joys_archive_2027_v1';
+    const AUTHOR_ID_KEY = 'small_joys_author_uid_v1';
+
+    let items = [];
+    let currentSort = 'newest';
+    let isAdmin = false;
+    let useFirebase = false;
+    let db = null;
+    let fb = null;
+    let currentUserId = localStorage.getItem(AUTHOR_ID_KEY);
+    if (!currentUserId) {
+      currentUserId = 'u_' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+      localStorage.setItem(AUTHOR_ID_KEY, currentUserId);
+    }
+    let editingId = null;
+
+    // World Cup State
+    let wcPool = [];
+    let wcNextRound = [];
+    let wcMatchIndex = 0;
+    let wcRoundSize = 0;
+    let wcCurrentPair = null;
+
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => document.querySelectorAll(sel);
+
+    function showToast(msg) {
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        items = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        items = [];
+      }
+      renderAll();
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {}
+    }
+
+    async function initFirebaseIfConfigured() {
+      if (!FIREBASE_CONFIG) return;
+      const banner = $('#status-banner');
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+        ]);
+        const app = appMod.initializeApp(FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        const cred = await authMod.signInAnonymously(auth);
+        currentUserId = cred.user.uid;
+        db = fsMod.getFirestore(app);
+        fb = fsMod;
+        useFirebase = true;
+
+        const colRef = fb.collection(db, 'small_joys_2027');
+        fb.onSnapshot(colRef, (snap) => {
+          items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          banner.classList.add('hidden');
+          renderAll();
+        }, (err) => {
+          console.error(err);
+          banner.classList.remove('hidden');
+          $('#status-banner-text').textContent = '실시간 DB 연결이 지연되어 로컬 저장소로 표시 중입니다.';
+        });
+      } catch (err) {
+        console.error(err);
+        useFirebase = false;
+        banner.classList.remove('hidden');
+        $('#status-banner-text').textContent = 'Firebase 연결에 실패해 로컬 저장소 모드로 열렸습니다.';
+      }
+    }
+
+    // Tabs
+    $$('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function switchTab(tab) {
+      $$('.nav-tab').forEach(b => {
+        if (b.dataset.tab === tab) {
+          b.classList.add('tab-active');
+          b.classList.remove('bg-warm-100', 'text-warm-700');
+        } else {
+          b.classList.remove('tab-active');
+          b.classList.add('bg-warm-100', 'text-warm-700');
+        }
+      });
+      $('#view-submit').classList.toggle('hidden', tab !== 'submit');
+      $('#view-list').classList.toggle('hidden', tab !== 'list');
+      $('#view-worldcup').classList.toggle('hidden', tab !== 'worldcup');
+      if (tab === 'list') renderList();
+      if (tab === 'worldcup') updateWorldCupSetup();
+    }
+
+    $('#btn-go-submit').addEventListener('click', () => switchTab('submit'));
+
+    // Dynamic 1~10 inputs
+    const container = $('#joys-inputs-container');
+    function addJoyInput() {
+      const count = container.children.length;
+      if (count >= 10) return showToast('최대 10개까지 입력할 수 있어요.');
+      const idx = count + 1;
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2 joy-row';
+      row.innerHTML = `
+        <span class="text-xs font-bold text-warm-500 w-5 text-center">${idx}</span>
+        <input type="text" maxlength="200" placeholder="예: 갓 구운 식빵 냄새 맡으며 집 앞 걸을 때"
+          class="joy-input flex-1 rounded-xl border border-warm-200 bg-warm-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-warm-400" />
+        ${idx > 1 ? '<button type="button" class="btn-remove-row text-xs text-warm-500 hover:text-red-600 px-2">삭제</button>' : ''}
+      `;
+      container.appendChild(row);
+      const rm = row.querySelector('.btn-remove-row');
+      if (rm) {
+        rm.addEventListener('click', () => {
+          row.remove();
+          renumberRows();
+        });
+      }
+      $('#field-count').textContent = container.children.length;
+    }
+
+    function renumberRows() {
+      [...container.children].forEach((row, i) => {
+        row.querySelector('span').textContent = i + 1;
+      });
+      $('#field-count').textContent = container.children.length;
+    }
+
+    addJoyInput();
+    $('#btn-add-field').addEventListener('click', addJoyInput);
+
+    // Submit
+    $('#submit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const author = $('#input-author').value.trim() || '익명의 행복한 사람';
+      const texts = [...$$('.joy-input')].map(el => el.value.trim()).filter(Boolean);
+      if (texts.length === 0) return showToast('최소 1개 이상의 소확행을 적어 주세요.');
+
+      const now = Date.now();
+      if (useFirebase && db && fb) {
+        try {
+          const colRef = fb.collection(db, 'small_joys_2027');
+          await Promise.all(texts.map(text => fb.addDoc(colRef, {
+            text,
+            author,
+            authorId: currentUserId,
+            archiveYear: '2027',
+            likes: 0,
+            wins: 0,
+            matches: 0,
+            matchWins: 0,
+            createdAt: now
+          })));
+        } catch (err) {
+          console.error(err);
+          showToast('저장 중 오류가 발생했습니다.');
+          return;
+        }
+      } else {
+        texts.forEach((text, i) => {
+          items.unshift({
+            id: 'loc_' + now + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+            text,
+            author,
+            authorId: currentUserId,
+            archiveYear: '2027',
+            likes: 0,
+            wins: 0,
+            matches: 0,
+            matchWins: 0,
+            createdAt: now + i
+          });
+        });
+        saveLocal();
+        renderAll();
+      }
+
+      container.innerHTML = '';
+      addJoyInput();
+      showToast(`${texts.length}개의 소확행이 등록되었어요!`);
+      switchTab('list');
+    });
+
+    // Sort & Search
+    $$('.sort-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSort = btn.dataset.sort;
+        $$('.sort-btn').forEach(b => {
+          if (b === btn) {
+            b.className = 'sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-600 text-white whitespace-nowrap';
+          } else {
+            b.className = 'sort-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-warm-100 text-warm-700 hover:bg-warm-200 whitespace-nowrap';
+          }
+        });
+        renderList();
+      });
+    });
+
+    $('#search-input').addEventListener('input', renderList);
+
+    function getWinRate(item) {
+      const m = item.matches || 0;
+      const w = item.matchWins || 0;
+      if (m === 0) return -1;
+      return (w / m) * 100;
+    }
+
+    function renderAll() {
+      $('#nav-count').textContent = items.length;
+      renderList();
+      updateWorldCupSetup();
+    }
+
+    function renderList() {
+      const q = $('#search-input').value.trim().toLowerCase();
+      let filtered = items.filter(it =>
+        (it.text || '').toLowerCase().includes(q) ||
+        (it.author || '').toLowerCase().includes(q)
+      );
+
+      filtered.sort((a, b) => {
+        if (currentSort === 'likes') return (b.likes || 0) - (a.likes || 0) || (b.createdAt || 0) - (a.createdAt || 0);
+        if (currentSort === 'wins') return (b.wins || 0) - (a.wins || 0) || (b.likes || 0) - (a.likes || 0);
+        if (currentSort === 'winrate') {
+          const ra = getWinRate(a), rb = getWinRate(b);
+          if (rb !== ra) return rb - ra;
+          return (b.matches || 0) - (a.matches || 0) || (b.likes || 0) - (a.likes || 0);
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const listEl = $('#joys-list');
+      const emptyEl = $('#empty-state');
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = filtered.map(it => {
+        const isMine = it.authorId && it.authorId === currentUserId;
+        const canEdit = isAdmin || isMine;
+        const matches = it.matches || 0;
+        const matchWins = it.matchWins || 0;
+        const rateText = matches > 0 ? `승률 ${Math.round((matchWins / matches) * 100)}% (${matchWins}승/${matches}전)` : '';
+
+        return `
+          <article class="bg-white rounded-2xl border border-warm-200 p-4 flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm sm:text-base font-semibold text-warm-900 leading-relaxed break-words">${escapeHtml(it.text)}</p>
+                ${canEdit ? `
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-edit="${it.id}" class="btn-edit text-xs px-2 py-1 rounded-lg bg-warm-100 hover:bg-warm-200 text-warm-800">수정</button>
+                    <button data-del="${it.id}" class="btn-del text-xs px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700">삭제</button>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2.5 text-xs text-warm-600">
+                <span>${escapeHtml(it.author || '익명')}</span>
+                ${isMine ? '<span class="px-1.5 py-0.5 rounded bg-warm-100 text-warm-800 font-semibold">내 글</span>' : ''}
+                ${rateText ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-medium">${rateText}</span>` : ''}
+                ${(it.wins || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-900 font-semibold">🏆 ${it.wins}회</span>` : ''}
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-warm-100 flex items-center justify-end">
+              <button data-like="${it.id}" class="btn-like inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-warm-50 hover:bg-rose-50 text-warm-700 hover:text-rose-600 border border-warm-200 transition">
+                ❤️ <span>${it.likes || 0}</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.btn-like').forEach(btn => {
+        btn.addEventListener('click', () => handleLike(btn.dataset.like));
+      });
+      listEl.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.addEventListener('click', () => openEdit(btn.dataset.edit));
+      });
+      listEl.querySelectorAll('.btn-del').forEach(btn => {
+        btn.addEventListener('click', () => handleDelete(btn.dataset.del));
+      });
+    }
+
+    async function handleLike(id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      if (useFirebase && db && fb) {
+        await fb.updateDoc(fb.doc(db, 'small_joys_2027', id), { likes: fb.increment(1) });
+      } else {
+        it.likes = (it.likes || 0) + 1;
+        saveLocal();
+        renderList();
+      }
+    }
+
+    async function handleDelete(id) {
+      if (!confirm('이 소확행을 삭제할까요?')) return;
+      if (useFirebase && db && fb) {
+        await fb.deleteDoc(fb.doc(db, 'small_joys_2027', id));
+      } else {
+        items = items.filter(x => x.id !== id);
+        saveLocal();
+        renderAll();
+      }
+      showToast('삭제되었습니다.');
+    }
+
+    function openEdit(id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+      editingId = id;
+      $('#edit-text-input').value = it.text || '';
+      $('#edit-author-input').value = it.author || '';
+      $('#edit-modal').classList.remove('hidden');
+    }
+
+    $('#btn-edit-cancel').addEventListener('click', () => {
+      editingId = null;
+      $('#edit-modal').classList.add('hidden');
+    });
+
+    $('#btn-edit-save').addEventListener('click', async () => {
+      if (!editingId) return;
+      const newText = $('#edit-text-input').value.trim();
+      const newAuthor = $('#edit-author-input').value.trim() || '익명';
+      if (!newText) return showToast('내용을 입력해 주세요.');
+      if (useFirebase && db && fb) {
+        await fb.updateDoc(fb.doc(db, 'small_joys_2027', editingId), { text: newText, author: newAuthor });
+      } else {
+        const it = items.find(x => x.id === editingId);
+        if (it) { it.text = newText; it.author = newAuthor; }
+        saveLocal();
+        renderAll();
+      }
+      editingId = null;
+      $('#edit-modal').classList.add('hidden');
+      showToast('수정되었습니다.');
+    });
+
+    // Admin Mode
+    $('#btn-admin-open').addEventListener('click', () => {
+      $('#admin-error').classList.add('hidden');
+      $('#admin-code-input').value = '';
+      $('#admin-modal').classList.remove('hidden');
+      $('#admin-code-input').focus();
+    });
+    $('#btn-admin-cancel').addEventListener('click', () => $('#admin-modal').classList.add('hidden'));
+    $('#btn-admin-confirm').addEventListener('click', checkAdminCode);
+    $('#admin-code-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') checkAdminCode();
+    });
+
+    function checkAdminCode() {
+      if ($('#admin-code-input').value.trim() === ADMIN_CODE) {
+        isAdmin = true;
+        $('#admin-modal').classList.add('hidden');
+        $('#admin-badge').classList.remove('hidden');
+        renderList();
+        showToast('관리자 모드가 켜졌습니다.');
+      } else {
+        $('#admin-error').classList.remove('hidden');
+      }
+    }
+
+    $('#btn-admin-logout').addEventListener('click', () => {
+      isAdmin = false;
+      $('#admin-badge').classList.add('hidden');
+      renderList();
+      showToast('관리자 모드가 잠겼습니다.');
+    });
+
+    // Share
+    $('#btn-share').addEventListener('click', async () => {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('링크가 복사되었어요!');
+      } catch {
+        prompt('아래 링크를 복사해서 공유하세요:', url);
+      }
+    });
+
+    // World Cup
+    function updateWorldCupSetup() {
+      const n = items.length;
+      $('#wc-total-count').textContent = n;
+      $$('.wc-round-btn').forEach(btn => {
+        const r = Number(btn.dataset.round);
+        btn.disabled = n < r;
+      });
+      const helper = $('#wc-helper-msg');
+      const quickWrap = $('#wc-quick-start-wrap');
+      if (n < 2) {
+        helper.textContent = '월드컵을 시작하려면 최소 2개 이상의 소확행이 필요해요.';
+        quickWrap.classList.add('hidden');
+      } else if (n < 16) {
+        helper.textContent = `16강까지 ${16 - n}개 더 필요해요. 지금은 모인 개수로 바로 대결할 수 있어요!`;
+        quickWrap.classList.remove('hidden');
+      } else if (n < 32) {
+        helper.textContent = `32강까지 ${32 - n}개 더 필요해요.`;
+        quickWrap.classList.add('hidden');
+      } else if (n < 64) {
+        helper.textContent = `64강까지 ${64 - n}개 더 필요해요.`;
+        quickWrap.classList.add('hidden');
+      } else {
+        helper.textContent = '모든 라운드(16강 / 32강 / 64강)를 즐길 수 있어요!';
+        quickWrap.classList.add('hidden');
+      }
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    $$('.wc-round-btn').forEach(btn => {
+      btn.addEventListener('click', () => startWorldCup(Number(btn.dataset.round)));
+    });
+
+    $('#btn-wc-quick').addEventListener('click', () => {
+      let size = 2;
+      while (size * 2 <= items.length) size *= 2;
+      startWorldCup(size);
+    });
+
+    function startWorldCup(size) {
+      wcPool = shuffle(items).slice(0, size);
+      wcNextRound = [];
+      wcMatchIndex = 0;
+      wcRoundSize = size;
+      $('#wc-setup').classList.add('hidden');
+      $('#wc-winner').classList.add('hidden');
+      $('#wc-playing').classList.remove('hidden');
+      showMatch();
+    }
+
+    function showMatch() {
+      if (wcPool.length === 1) {
+        finishWorldCup(wcPool[0]);
+        return;
+      }
+      const left = wcPool[wcMatchIndex * 2];
+      const right = wcPool[wcMatchIndex * 2 + 1];
+      wcCurrentPair = [left, right];
+
+      $('#wc-round-badge').textContent = wcRoundSize === 2 ? '결승전' : `${wcRoundSize}강`;
+      $('#wc-progress').textContent = `${wcMatchIndex + 1} / ${wcRoundSize / 2}`;
+      $('#wc-left-text').textContent = left.text;
+      $('#wc-left-author').textContent = left.author || '익명';
+      $('#wc-right-text').textContent = right.text;
+      $('#wc-right-author').textContent = right.author || '익명';
+    }
+
+    async function pickWinner(side) {
+      if (!wcCurrentPair) return;
+      const [left, right] = wcCurrentPair;
+      const winner = side === 'left' ? left : right;
+
+      if (useFirebase && db && fb) {
+        try {
+          await Promise.all([
+            fb.updateDoc(fb.doc(db, 'small_joys_2027', left.id), {
+              matches: fb.increment(1),
+              ...(side === 'left' ? { matchWins: fb.increment(1) } : {})
+            }),
+            fb.updateDoc(fb.doc(db, 'small_joys_2027', right.id), {
+              matches: fb.increment(1),
+              ...(side === 'right' ? { matchWins: fb.increment(1) } : {})
+            })
+          ]);
+        } catch (e) {}
+      } else {
+        const lObj = items.find(x => x.id === left.id);
+        const rObj = items.find(x => x.id === right.id);
+        if (lObj) lObj.matches = (lObj.matches || 0) + 1;
+        if (rObj) rObj.matches = (rObj.matches || 0) + 1;
+        const wObj = side === 'left' ? lObj : rObj;
+        if (wObj) wObj.matchWins = (wObj.matchWins || 0) + 1;
+        saveLocal();
+      }
+
+      wcNextRound.push(winner);
+      wcMatchIndex++;
+
+      if (wcMatchIndex * 2 >= wcPool.length) {
+        wcPool = wcNextRound;
+        wcNextRound = [];
+        wcMatchIndex = 0;
+        wcRoundSize = wcPool.length;
+      }
+      showMatch();
+    }
+
+    async function finishWorldCup(champ) {
+      $('#wc-playing').classList.add('hidden');
+      $('#wc-winner').classList.remove('hidden');
+      $('#wc-winner-text').textContent = champ.text;
+      $('#wc-winner-author').textContent = champ.author || '익명';
+
+      if (useFirebase && db && fb) {
+        try {
+          await fb.updateDoc(fb.doc(db, 'small_joys_2027', champ.id), { wins: fb.increment(1) });
+        } catch (e) {}
+      } else {
+        const obj = items.find(x => x.id === champ.id);
+        if (obj) obj.wins = (obj.wins || 0) + 1;
+        saveLocal();
+        renderAll();
+      }
+    }
+
+    $('#wc-choice-left').addEventListener('click', () => pickWinner('left'));
+    $('#wc-choice-right').addEventListener('click', () => pickWinner('right'));
+    $('#btn-wc-restart').addEventListener('click', () => {
+      $('#wc-winner').classList.add('hidden');
+      $('#wc-setup').classList.remove('hidden');
+      updateWorldCupSetup();
+    });
+    $('#btn-wc-to-list').addEventListener('click', () => switchTab('list'));
+    $('#btn-retry-sync').addEventListener('click', initFirebaseIfConfigured);
+
+    // Boot
+    loadLocal();
+    initFirebaseIfConfigured();
+  </script>
+</body>
+</html>
